@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Observability Outage: The Game</title>
+    <title>Trace Against Time: The Game</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -91,6 +91,10 @@
             max-height: 80vh;
             overflow-y: auto;
         }
+        .log-line { padding: 2px 8px; border-radius: 4px; margin-bottom: 4px; }
+        .log-info { color: #a0aec0; }
+        .log-warn { color: #f6e05e; background-color: rgba(246, 224, 94, 0.1); }
+        .log-error { color: #f56565; background-color: rgba(245, 101, 101, 0.1); font-weight: bold;}
     </style>
 </head>
 <body class="bg-gray-800 text-gray-100">
@@ -98,7 +102,7 @@
     <div id="game-container" class="min-h-screen w-full p-4 md:p-6 flex flex-col hidden">
         <!-- Header -->
         <header class="w-full flex flex-col md:flex-row justify-between items-center mb-4 space-y-2 md:space-y-0">
-            <h1 class="text-3xl font-black text-red-500 tracking-wider">Observability Outage</h1>
+            <h1 class="text-3xl font-black text-red-500 tracking-wider">Trace Against Time</h1>
             <div class="flex items-center space-x-6">
                 <div class="text-center">
                     <div class="font-bold text-lg">Round</div>
@@ -156,7 +160,7 @@
     <!-- Modals -->
     <div id="modal-container" class="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50 hidden">
         <div id="role-selection-modal" class="bg-gray-800 p-8 rounded-lg shadow-2xl text-center max-w-4xl hidden">
-            <h1 class="text-4xl font-black text-red-500 mb-2">Welcome to Observability Outage</h1>
+            <h1 class="text-4xl font-black text-red-500 mb-2">Welcome to Trace Against Time</h1>
             <p class="text-gray-300 mb-8">A critical outage is affecting the system. Use your observability tools to find the root cause before business impact becomes critical.</p>
             <h2 class="text-2xl font-bold mb-6">Choose Your Role:</h2>
             <div id="role-options" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"></div>
@@ -166,13 +170,21 @@
             <h1 id="game-over-title" class="text-4xl font-black mb-4"></h1>
             <p id="game-over-message" class="text-gray-300 mb-6"></p>
             <p class="text-2xl font-bold mb-6">Final Score: <span id="final-score">0</span></p>
+            <div class="my-6 text-sm text-gray-400">
+                <p>That was a tough one. Real-world outages are even more complex. Ready to master the tools that can prevent this? 
+                    <a href="https://www.redhat.com/en/technologies/cloud-computing/openshift/observability" target="_blank" class="text-red-400 hover:underline font-bold">Explore Red Hat's observability capabilities.</a>
+                </p>
+            </div>
             <button id="restart-game-btn" class="p-4 rounded-lg bg-red-600 hover:bg-red-500 text-lg w-full">Play Again</button>
         </div>
 
         <div id="rules-modal" class="bg-gray-800 p-8 rounded-lg shadow-2xl max-w-2xl hidden">
             <div class="modal-content text-gray-300">
-                <div class="flex justify-between items-center mb-6">
-                    <h2 class="text-3xl font-black text-red-500">How to Play</h2>
+                <div class="flex justify-between items-start mb-6">
+                    <div>
+                        <h1 class="text-3xl font-black text-red-500">Trace Against Time</h1>
+                        <h2 class="text-xl font-bold text-gray-400 mt-1">How to Play</h2>
+                    </div>
                      <button id="close-rules-btn" class="p-2 rounded-full hover:bg-gray-700">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                     </button>
@@ -189,12 +201,13 @@
                         <li><strong>Observe Symptoms:</strong> At the start of a round, some services will show symptoms (yellow). Beware of <strong>red herrings</strong>—symptoms that aren't related to the real problem!</li>
                         <li><strong>Use Tools:</strong> Click a tool, then click a service node.
                             <ul class="list-disc list-inside ml-4">
-                                <li><strong>Metrics (Low Cost):</strong> Reveal raw health numbers. Good for quick scans.</li>
-                                <li><strong>Logs (Medium Cost):</strong> Give specific error messages, often pointing to a connected service.</li>
-                                <li><strong>Traces (High Cost):</strong> Show the exact path of a request, giving the clearest clue to the failure point.</li>
+                                <li><strong>Metrics:</strong> Reveal health numbers and a performance graph. Good for quick scans.</li>
+                                <li><strong>Logs:</strong> View detailed error messages, often pointing to a connected service.</li>
+                                <li><strong>Traces:</strong> Show the exact path of a request, giving a clear clue to the failure point.</li>
+                                <li><strong>Business (VP Only):</strong> Correlate the outage to financial impact.</li>
                             </ul>
                         </li>
-                        <li><strong>Remediate:</strong> Once you're confident you've found the root cause, select the node and click "Remediate". A correct guess scores points based on time remaining. A wrong guess significantly raises Business Impact!</li>
+                        <li><strong>Remediate:</strong> Once you're confident you've found the root cause, select the node and click "Remediate". A correct guess scores points. A wrong guess significantly raises Business Impact!</li>
                     </ol>
                      <p class="mt-8 text-sm italic text-gray-400 text-center">Created by Dan Bettinger and Gemini</p>
                 </div>
@@ -203,24 +216,101 @@
                 </div>
             </div>
         </div>
+
+        <!-- Generic Info Modal for Logs/Metrics -->
+        <div id="info-modal" class="bg-gray-900 p-6 rounded-lg shadow-2xl max-w-3xl w-full hidden border-2 border-red-500">
+            <div class="flex justify-between items-center mb-4">
+                <h2 id="info-modal-title" class="text-2xl font-bold text-red-400"></h2>
+                <button id="close-info-modal-btn" class="p-2 rounded-full hover:bg-gray-700">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div id="info-modal-content" class="font-mono text-sm max-h-96 overflow-y-auto"></div>
+        </div>
     </div>
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     // --- DATA & CONFIG ---
     const SERVICES = {
-        api_gateway: { name: 'API Gateway', x: 50, y: 5, logs: "Receiving high rate of 503 errors from upstream.", connections: ['user_service', 'auth_service'], herringLog: "WARN: High memory usage detected." },
-        user_service: { name: 'User Service', x: 20, y: 35, logs: "Failed to fetch user profiles from 'database'.", connections: ['database'], herringLog: "INFO: User login spike from new marketing campaign." },
-        auth_service: { name: 'Auth Service', x: 80, y: 35, logs: "Authentication successful, but token generation failed. Cannot connect to 'cache'.", connections: ['cache'], herringLog: "DEBUG: Token encryption algorithm updated." },
-        database: { name: 'Database', x: 20, y: 75, logs: "FATAL: Too many connections.", connections: [], herringLog: "INFO: Nightly backup process completed successfully." },
-        cache: { name: 'Cache', x: 80, y: 75, logs: "ERROR: Cache memory limit exceeded.", connections: [], herringLog: "WARN: Eviction policy triggered on multiple keys." }
+        api_gateway: { 
+            name: 'API Gateway', x: 50, y: 5, 
+            connections: ['user_service', 'auth_service'],
+            businessContext: { kpi: 'Cart Conversion Rate', impactPerPoint: 0.85, baseLoss: 12500 },
+            logs: [
+                {level: 'INFO', msg: 'Request received for /api/v1/checkout'},
+                {level: 'WARN', msg: 'Upstream response time is high: 850ms for auth_service'},
+                {level: 'ERROR', msg: "Request to 'user_service' failed with status 503 Service Unavailable."},
+            ],
+            herringLogs: [
+                {level: 'INFO', msg: 'New deployment v2.1.5 successful.'},
+                {level: 'WARN', msg: "High memory usage detected, approaching 85% threshold."},
+                {level: 'INFO', msg: 'Traffic scaling up due to flash sale.'},
+            ]
+        },
+        user_service: { 
+            name: 'User Service', x: 20, y: 35, 
+            connections: ['database'],
+            logs: [
+                {level: 'INFO', msg: 'Fetching profile for user_id: 1138'},
+                {level: 'ERROR', msg: "Connection to 'database' timed out after 3000ms."},
+                {level: 'INFO', msg: 'Retrying connection to database... (1/3)'}
+            ],
+            herringLogs: [
+                {level: 'INFO', msg: 'User login spike from new marketing campaign.'},
+                {level: 'WARN', msg: 'Read replica lag is at 250ms.'},
+                {level: 'INFO', msg: 'User password reset successful.'}
+            ]
+        },
+        auth_service: { 
+            name: 'Auth Service', x: 80, y: 35, 
+            connections: ['cache'],
+            logs: [
+                {level: 'INFO', msg: 'Auth request for user_id: 1138'},
+                {level: 'ERROR', msg: "Failed to write session token to 'cache'. Connection refused."},
+                {level: 'INFO', msg: 'Authentication successful, but token could not be cached.'}
+            ],
+            herringLogs: [
+                {level: 'DEBUG', msg: 'Token encryption algorithm updated to SHA-256.'},
+                {level: 'INFO', msg: 'JWT successfully generated.'},
+                {level: 'INFO', msg: 'Session lookup successful.'}
+            ]
+        },
+        database: { 
+            name: 'Database', x: 20, y: 75, 
+            connections: [],
+            logs: [
+                {level: 'INFO', msg: 'Connection pool status: 98/100 active connections.'},
+                {level: 'WARN', msg: 'Query execution time is high: 2500ms for SELECT * FROM users.'},
+                {level: 'FATAL', msg: "Too many connections. Connection limit of 100 exceeded."},
+            ],
+            herringLogs: [
+                {level: 'INFO', msg: 'Nightly backup process started.'},
+                {level: 'INFO', msg: 'Database vacuum process completed.'},
+                {level: 'INFO', msg: 'New index created on `users.email`.'}
+            ]
+        },
+        cache: { 
+            name: 'Cache', x: 80, y: 75, 
+            connections: [],
+            logs: [
+                {level: 'INFO', msg: 'SET command received for session:xyz'},
+                {level: 'WARN', msg: 'Memory usage is at 99.8%'},
+                {level: 'ERROR', msg: "OOM command not allowed when used memory > 'maxmemory'."},
+            ],
+            herringLogs: [
+                {level: 'WARN', msg: 'Eviction policy triggered on 1,205 keys.'},
+                {level: 'INFO', msg: 'Cache hit rate: 92%'},
+                {level: 'INFO', msg: 'Connection from auth_service accepted.'}
+            ]
+        }
     };
 
     const ROLES = [
         { id: 'sre', name: 'SRE', desc: 'Gets more time and cheaper Metrics.', timeAllotment: 70, costs: { METRICS: 5, LOGS: 20, TRACES: 45 } },
         { id: 'dev', name: 'Developer', desc: 'Excels at deep-dive debugging with cheaper Logs.', timeAllotment: 60, costs: { METRICS: 10, LOGS: 10, TRACES: 45 } },
         { id: 'netops', name: 'Network Ops', desc: 'A generalist with a balanced toolset.', timeAllotment: 60, costs: { METRICS: 10, LOGS: 20, TRACES: 40 } },
-        { id: 'itdm', name: 'VP of App Dev', desc: 'Can authorize expensive Traces more easily.', timeAllotment: 60, costs: { METRICS: 15, LOGS: 25, TRACES: 30 } }
+        { id: 'itdm', name: 'VP of App Dev', desc: 'Can authorize expensive Traces and Business queries.', timeAllotment: 60, costs: { METRICS: 15, LOGS: 25, TRACES: 30, BUSINESS: 35 } }
     ];
 
     // --- DOM ELEMENTS ---
@@ -229,6 +319,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const roleSelectionModal = document.getElementById('role-selection-modal');
     const gameOverModal = document.getElementById('game-over-modal');
     const rulesModal = document.getElementById('rules-modal');
+    const infoModal = document.getElementById('info-modal');
     const roleOptionsContainer = document.getElementById('role-options');
     const roundCounter = document.getElementById('round-counter');
     const scoreCounter = document.getElementById('score-counter');
@@ -244,36 +335,30 @@ document.addEventListener('DOMContentLoaded', () => {
     const continueToRolesBtn = document.getElementById('continue-to-roles-btn');
     const restartGameBtn = document.getElementById('restart-game-btn');
     const timeRemainingEl = document.getElementById('time-remaining');
+    const closeInfoModalBtn = document.getElementById('close-info-modal-btn');
 
     // --- GAME STATE ---
     let state = {};
 
     function initState() {
         state = {
-            playerRole: null,
-            round: 0,
-            score: 0,
-            businessImpact: 0,
-            rootCause: null,
-            symptomaticNodes: [],
-            redHerringNode: null,
-            selectedTool: null,
-            selectedNode: null,
-            remainingTime: 0,
-            gameOver: false
+            playerRole: null, round: 0, score: 0, businessImpact: 0,
+            rootCause: null, symptomaticNodes: [], redHerringNode: null,
+            selectedTool: null, selectedNode: null, remainingTime: 0, gameOver: false
         };
     }
 
     // --- GAME FLOW ---
     function init() {
         initState();
-        logPanel.innerHTML = ''; // Clear log on new game
+        logPanel.innerHTML = '';
         logMessage('System Initializing...');
         modalContainer.classList.remove('hidden');
         rulesModal.classList.remove('hidden');
         continueToRolesBtn.classList.remove('hidden');
         roleSelectionModal.classList.add('hidden');
         gameOverModal.classList.add('hidden');
+        infoModal.classList.add('hidden');
         gameContainer.classList.add('hidden');
         renderRoleOptions();
     }
@@ -292,7 +377,7 @@ document.addEventListener('DOMContentLoaded', () => {
         state.selectedTool = null;
         state.selectedNode = null;
         state.remainingTime = state.playerRole.timeAllotment;
-        logPanel.innerHTML = ''; // Clear log on new round
+        logPanel.innerHTML = '';
         
         const serviceKeys = Object.keys(SERVICES);
         state.rootCause = serviceKeys[Math.floor(Math.random() * serviceKeys.length)];
@@ -304,10 +389,12 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
         if (state.symptomaticNodes.length === 0 && SERVICES[state.rootCause].connections.length > 0) {
-           state.symptomaticNodes.push(SERVICES[state.rootCause].connections[0]);
+           const parent = Object.keys(SERVICES).find(key => SERVICES[key].connections.includes(state.rootCause));
+           if(parent) state.symptomaticNodes.push(parent);
+        } else if (state.symptomaticNodes.length === 0) {
+           state.symptomaticNodes.push('api_gateway');
         }
         
-        // Add a red herring with 33% chance
         state.redHerringNode = null;
         if (Math.random() < 0.33) {
             const potentialHerrings = serviceKeys.filter(k => k !== state.rootCause && !state.symptomaticNodes.includes(k));
@@ -360,16 +447,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const nodeEl = document.createElement('div');
             
             const classes = ['service-node'];
-            if (state.symptomaticNodes.includes(key)) {
-                classes.push('status-symptom');
-            } else {
-                classes.push('status-healthy');
-            }
-            if (state.selectedNode === key) {
-                classes.push('status-revealed');
-            }
+            if (state.symptomaticNodes.includes(key)) classes.push('status-symptom');
+            else classes.push('status-healthy');
+            
+            if (state.selectedNode === key) classes.push('status-revealed');
+            
             nodeEl.className = classes.join(' ');
-
             nodeEl.style.left = `${service.x}%`;
             nodeEl.style.top = `${service.y}%`;
             nodeEl.dataset.id = key;
@@ -410,9 +493,8 @@ document.addEventListener('DOMContentLoaded', () => {
         Object.keys(costs).forEach(tool => {
             const btn = document.createElement('button');
             btn.className = 'btn-tool w-full p-3 rounded-lg bg-gray-600 hover:bg-gray-500 font-bold flex justify-between items-center';
-            if (state.selectedTool === tool) {
-                btn.classList.add('selected');
-            }
+            if (state.selectedTool === tool) btn.classList.add('selected');
+            
             btn.innerHTML = `<span>${tool}</span> <span class="font-mono text-sm bg-gray-800 px-2 py-1 rounded">${costs[tool]} min</span>`;
             btn.dataset.tool = tool;
             btn.disabled = state.remainingTime < costs[tool];
@@ -420,11 +502,8 @@ document.addEventListener('DOMContentLoaded', () => {
             actionsPanel.appendChild(btn);
         });
         
-        if (state.remainingTime <= 0) {
-            nextShiftBtn.classList.remove('hidden');
-        } else {
-            nextShiftBtn.classList.add('hidden');
-        }
+        if (state.remainingTime <= 0) nextShiftBtn.classList.remove('hidden');
+        else nextShiftBtn.classList.add('hidden');
     }
     
     function logMessage(message, style = 'text-gray-300') {
@@ -455,32 +534,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function useTool(tool, nodeId) {
         state.remainingTime -= state.playerRole.costs[tool];
-        const service = SERVICES[nodeId];
-        let message = '';
-
+        
         switch(tool) {
             case 'METRICS':
-                const isSymptom = state.symptomaticNodes.includes(nodeId);
-                const isCause = state.rootCause === nodeId;
-                let latency = isSymptom || isCause ? Math.floor(1000 + Math.random() * 1000) : Math.floor(50 + Math.random() * 50);
-                let errors = isSymptom || isCause ? Math.floor(5 + Math.random() * 10) : 0;
-                message = `METRICS for ${service.name}: Latency ${latency}ms, Error Rate ${errors}%.`;
+                showMetrics(nodeId);
                 break;
             case 'LOGS':
-                if (nodeId === state.redHerringNode) {
-                    message = `LOGS for ${service.name}: ${service.herringLog}`;
-                } else if (state.symptomaticNodes.includes(nodeId) || state.rootCause === nodeId) {
-                    message = `LOGS for ${service.name}: ${service.logs}`;
-                } else {
-                    message = `LOGS for ${service.name}: System nominal. No errors reported.`;
-                }
+                showLogs(nodeId);
                 break;
             case 'TRACES':
-                message = `TRACES: Running trace from API Gateway...`;
+                logMessage(`TRACES: Running trace from API Gateway...`, 'text-green-400');
                 runTrace();
                 break;
+            case 'BUSINESS':
+                showBusinessImpact(nodeId);
+                break;
         }
-        logMessage(message, 'text-green-400');
         state.selectedTool = null;
     }
     
@@ -506,9 +575,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (lineEl) {
                     setTimeout(() => {
                         lineEl.classList.add('trace-path');
-                        if (to === state.rootCause) {
-                            lineEl.classList.add('failed');
-                        }
+                        if (to === state.rootCause) lineEl.classList.add('failed');
                     }, i * 300);
                 }
             }
@@ -532,9 +599,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             state.businessImpact = Math.min(100, state.businessImpact + 25);
             logMessage(`FAILURE! ${SERVICES[state.selectedNode].name} was not the root cause. Major business impact!`, 'text-red-400');
-            if (state.businessImpact >= 100) {
-                gameOver();
-            }
+            if (state.businessImpact >= 100) gameOver();
         }
         renderAll();
     }
@@ -542,11 +607,130 @@ document.addEventListener('DOMContentLoaded', () => {
     function gameOver() {
         state.gameOver = true;
         modalContainer.classList.remove('hidden');
+
+        // Hide other modals to prevent overlap
+        roleSelectionModal.classList.add('hidden');
+        rulesModal.classList.add('hidden');
+        infoModal.classList.add('hidden');
+
+        // Show the game over screen
         gameOverModal.classList.remove('hidden');
         
         document.getElementById('game-over-title').textContent = "Critical Impact!";
         document.getElementById('game-over-message').textContent = `The system went down after ${state.round} rounds. Your investigation took too long.`;
         document.getElementById('final-score').textContent = state.score;
+    }
+
+    // --- NEW FEATURE FUNCTIONS ---
+
+    function showInfoModal(title, content) {
+        modalContainer.classList.remove('hidden');
+        
+        // Explicitly hide other modals to prevent overlap
+        roleSelectionModal.classList.add('hidden');
+        gameOverModal.classList.add('hidden');
+        rulesModal.classList.add('hidden');
+
+        // Show the desired info modal
+        infoModal.classList.remove('hidden');
+        document.getElementById('info-modal-title').textContent = title;
+        document.getElementById('info-modal-content').innerHTML = content;
+    }
+
+    function hideInfoModal() {
+        modalContainer.classList.add('hidden');
+        infoModal.classList.add('hidden');
+    }
+
+    function showMetrics(nodeId) {
+        const service = SERVICES[nodeId];
+        const isProblem = state.symptomaticNodes.includes(nodeId) || state.rootCause === nodeId;
+        
+        let latency = isProblem ? Math.floor(800 + Math.random() * 1200) : Math.floor(50 + Math.random() * 50);
+        let errors = isProblem ? (5 + Math.random() * 15).toFixed(2) : (Math.random() * 0.1).toFixed(2);
+        
+        let graphData = Array.from({length: 20}, () => Math.random() * (isProblem ? 50 : 20));
+        if(isProblem) {
+            graphData[15] = 80; graphData[16] = 95; graphData[17] = 85;
+        }
+
+        const content = `
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+                <div><div class="text-gray-400 text-sm">P95 Latency</div><div class="text-2xl ${isProblem ? 'text-red-400' : 'text-green-400'}">${latency}ms</div></div>
+                <div><div class="text-gray-400 text-sm">Error Rate</div><div class="text-2xl ${isProblem ? 'text-red-400' : 'text-green-400'}">${errors}%</div></div>
+                <div><div class="text-gray-400 text-sm">Throughput</div><div class="text-2xl">2,415 rpm</div></div>
+            </div>
+            <div class="mt-4 bg-gray-800 p-2 rounded">
+                <canvas id="metrics-canvas" width="600" height="150"></canvas>
+            </div>
+        `;
+        showInfoModal(`Metrics: ${service.name}`, content);
+        
+        const canvas = document.getElementById('metrics-canvas');
+        drawSparkline(canvas, graphData, isProblem);
+    }
+
+    function drawSparkline(canvas, data, isProblem) {
+        const ctx = canvas.getContext('2d');
+        const width = canvas.width;
+        const height = canvas.height;
+        const max = Math.max(...data);
+        const stepX = width / (data.length - 1);
+
+        ctx.clearRect(0, 0, width, height);
+        ctx.beginPath();
+        ctx.strokeStyle = isProblem ? '#f56565' : '#68d391';
+        ctx.lineWidth = 2;
+
+        data.forEach((point, i) => {
+            const x = i * stepX;
+            const y = height - (point / max * height * 0.8) - (height * 0.1); // Scale and add padding
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+    }
+
+    function showLogs(nodeId) {
+        const service = SERVICES[nodeId];
+        const isHerring = nodeId === state.redHerringNode;
+        const isProblem = state.symptomaticNodes.includes(nodeId) || state.rootCause === nodeId;
+
+        let logsToShow;
+        if (isHerring) {
+            logsToShow = service.herringLogs;
+        } else if (isProblem) {
+            logsToShow = service.logs;
+        } else {
+            logsToShow = [
+                {level: 'INFO', msg: 'Health check OK.'},
+                {level: 'INFO', msg: 'System nominal. No errors reported in the last 15 minutes.'},
+                {level: 'INFO', msg: `Connection to ${service.connections[0] || 'downstream service'} successful.`}
+            ];
+        }
+
+        const content = logsToShow.map(log => {
+            const levelClass = `log-${log.level.toLowerCase()}`;
+            return `<div class="log-line ${levelClass}">[${log.level}] ${log.msg}</div>`;
+        }).join('');
+        
+        showInfoModal(`Logs: ${service.name}`, content);
+    }
+
+    function showBusinessImpact(nodeId) {
+        if (nodeId !== 'api_gateway') {
+            logMessage(`BUSINESS: No business-level KPIs available for ${SERVICES[nodeId].name}. Try the API Gateway.`, 'text-yellow-400');
+            // Refund the time since it was a mis-click
+            state.remainingTime += state.playerRole.costs['BUSINESS'];
+            return;
+        }
+
+        const ctx = SERVICES.api_gateway.businessContext;
+        const impact = (state.businessImpact * ctx.impactPerPoint).toFixed(2);
+        const revenueLoss = (ctx.baseLoss + (ctx.baseLoss * (state.businessImpact / 100))).toLocaleString();
+        
+        const message = `BUSINESS INSIGHT: Outage has decreased '${ctx.kpi}' by ${impact}%. Estimated revenue loss is currently $${revenueLoss}/min.`;
+        logMessage(message, 'text-purple-400 font-bold');
     }
 
     // --- EVENT LISTENERS ---
@@ -564,10 +748,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const el = document.createElement('div');
             el.className = 'role-option p-4 border-2 border-gray-600 rounded-lg hover:border-red-500 hover:bg-gray-700 cursor-pointer transition-all';
             el.dataset.id = role.id;
-            el.innerHTML = `
-                <h3 class="text-xl font-bold text-red-400 mb-2">${role.name}</h3>
-                <p class="text-sm text-gray-300">${role.desc}</p>
-            `;
+            el.innerHTML = `<h3 class="text-xl font-bold text-red-400 mb-2">${role.name}</h3><p class="text-sm text-gray-300">${role.desc}</p>`;
             roleOptionsContainer.appendChild(el);
         });
     }
@@ -577,9 +758,7 @@ document.addEventListener('DOMContentLoaded', () => {
         logMessage("Time ran out. Waiting for the next shift increases business impact.", "text-yellow-400");
         state.businessImpact = Math.min(100, state.businessImpact + 20);
         state.remainingTime = state.playerRole.timeAllotment;
-        if (state.businessImpact >= 100) {
-            gameOver();
-        }
+        if (state.businessImpact >= 100) gameOver();
         renderAll();
     });
     restartGameBtn.addEventListener('click', init);
@@ -597,6 +776,8 @@ document.addEventListener('DOMContentLoaded', () => {
         rulesModal.classList.add('hidden');
         roleSelectionModal.classList.remove('hidden');
     });
+    closeInfoModalBtn.addEventListener('click', hideInfoModal);
+
 
     // --- INITIALIZE ---
     init();
@@ -605,3 +786,4 @@ document.addEventListener('DOMContentLoaded', () => {
 
 </body>
 </html>
+
